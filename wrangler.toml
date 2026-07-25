@@ -1,6 +1,14 @@
 name = "zanile-clipboard"
 main = "src/index.ts"
-compatibility_date = "2024-05-12"
+compatibility_date = "2026-07-15"
+
+# Declaring routes flips wrangler's workers_dev default to false; keep the
+# existing workers.dev URL alive by stating it explicitly.
+workers_dev = true
+
+routes = [
+  { pattern = "zanile.com", custom_domain = true }
+]
 
 [[kv_namespaces]]
 binding = "NOTES"
@@ -11,11 +19,6 @@ preview_id = "8a6ed224993946a6b9b98099860a9973"
 binding = "DB"
 database_name = "zanile-auth"
 database_id = "4f344ad6-a3a2-48c4-aa12-576c383bfe88"
-
-# To use a custom domain in your zone, uncomment and set your zone
-# routes = [
-#   { pattern = "zanile.com/*", zone_name = "zanile.com" }
-# ]
 
 [vars]
 DEFAULT_TTL_SECONDS = 604800 # 7 days — no forever option
