@@ -2,9 +2,8 @@ name = "zanile-clipboard"
 main = "src/index.ts"
 compatibility_date = "2026-07-15"
 
-# Declaring routes flips wrangler's workers_dev default to false; keep the
-# existing workers.dev URL alive by stating it explicitly.
-workers_dev = true
+# zanile.com is the only intended entry point; keep the workers.dev URL off.
+workers_dev = false
 
 routes = [
   { pattern = "zanile.com", custom_domain = true }
