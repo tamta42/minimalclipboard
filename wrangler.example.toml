@@ -30,28 +30,28 @@ ENVIRONMENT = "production"
 # Use unique account-wide namespace_id values per Worker.
 [[ratelimits]]
 name = "WRITE_RATE_LIMITER"
-namespace_id = "2001"
+namespace_id = "6001"
 [ratelimits.simple]
 limit = 10
 period = 60
 
 [[ratelimits]]
 name = "USER_WRITE_RATE_LIMITER"
-namespace_id = "2003"
+namespace_id = "6003"
 [ratelimits.simple]
 limit = 30
 period = 60
 
 [[ratelimits]]
 name = "READ_RATE_LIMITER"
-namespace_id = "2004"
+namespace_id = "6004"
 [ratelimits.simple]
 limit = 120
 period = 60
 
 [[ratelimits]]
 name = "AUTH_RATE_LIMITER"
-namespace_id = "2002"
+namespace_id = "6002"
 [ratelimits.simple]
 limit = 5
 period = 60
