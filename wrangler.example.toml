@@ -1,23 +1,24 @@
+# Copy to wrangler.toml (gitignored) and fill in your Cloudflare resource IDs before deploying.
 name = "zanile-clipboard"
 main = "src/index.ts"
 compatibility_date = "2026-07-15"
 
-# zanile.com is the only intended entry point; keep the workers.dev URL off.
+# Keep the workers.dev URL disabled when serving from a custom domain.
 workers_dev = false
 
 routes = [
-  { pattern = "zanile.com", custom_domain = true }
+  { pattern = "example.com", custom_domain = true }
 ]
 
 [[kv_namespaces]]
 binding = "NOTES"
-id = "3b182a755a0048bf834a600e8cd7f971"
-preview_id = "8a6ed224993946a6b9b98099860a9973"
+id = "<YOUR_KV_NAMESPACE_ID>"
+preview_id = "<YOUR_PREVIEW_KV_NAMESPACE_ID>"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "zanile-auth"
-database_id = "4f344ad6-a3a2-48c4-aa12-576c383bfe88"
+database_id = "<YOUR_D1_DATABASE_ID>"
 
 [vars]
 DEFAULT_TTL_SECONDS = 604800 # 7 days — no forever option
@@ -25,6 +26,7 @@ MAX_BYTES = 100000
 ENVIRONMENT = "production"
 
 # Burst guards (native limiter only supports 10s/60s). Hourly/daily fair-use uses D1.
+# Use unique account-wide namespace_id values per Worker.
 [[ratelimits]]
 name = "WRITE_RATE_LIMITER"
 namespace_id = "1001"
@@ -66,11 +68,8 @@ enabled = true
 [[send_email]]
 name = "EMAIL"
 
-# Shared AUTH_COOKIE_SECRET via account Secrets Store (same secret as zepiru/yera).
+# App-specific session signing secret via Cloudflare Secrets Store.
 [[secrets_store_secrets]]
 binding = "AUTH_COOKIE_SECRET"
-store_id = "5eea9eeab63b4448ac948224c1394be4"
-secret_name = "AUTH_COOKIE_SECRET"
-
-# OTP email: Cloudflare Email Sending binding (EMAIL). Onboard zanile.com under
-# Email Service → Email Sending. Runtime: await env.AUTH_COOKIE_SECRET.get().
+store_id = "<YOUR_SECRETS_STORE_ID>"
+secret_name = "ZANILE_AUTH_COOKIE_SECRET"
