@@ -5,6 +5,7 @@ compatibility_date = "2026-07-15"
 
 # Keep the workers.dev URL disabled when serving from a custom domain.
 workers_dev = false
+preview_urls = false
 
 routes = [
   { pattern = "example.com", custom_domain = true }
@@ -29,28 +30,28 @@ ENVIRONMENT = "production"
 # Use unique account-wide namespace_id values per Worker.
 [[ratelimits]]
 name = "WRITE_RATE_LIMITER"
-namespace_id = "1001"
+namespace_id = "2001"
 [ratelimits.simple]
 limit = 10
 period = 60
 
 [[ratelimits]]
 name = "USER_WRITE_RATE_LIMITER"
-namespace_id = "1003"
+namespace_id = "2003"
 [ratelimits.simple]
 limit = 30
 period = 60
 
 [[ratelimits]]
 name = "READ_RATE_LIMITER"
-namespace_id = "1004"
+namespace_id = "2004"
 [ratelimits.simple]
 limit = 120
 period = 60
 
 [[ratelimits]]
 name = "AUTH_RATE_LIMITER"
-namespace_id = "1002"
+namespace_id = "2002"
 [ratelimits.simple]
 limit = 5
 period = 60

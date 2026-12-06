@@ -24,6 +24,18 @@ async function resolveSecret(value: SecretBinding | undefined): Promise<string> 
 }
 
 const AUTH_COOKIE = 'zanile_auth';
+const AUTH_AUD = 'zanile.com';
+const SECURITY_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://congtam.net https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' https://congtam.net data:",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const AUTH_TTL_SEC = 60 * 60 * 24 * 30;
@@ -671,13 +683,24 @@ const AUTH_CLIENT_JS = `
     const items = data.pastes || [];
     savedPanel.classList.add('visible');
     if (!items.length) {
-      savedList.innerHTML = '<p class="saved-empty">No saved pastes yet. Sign in and save to keep a list here.</p>';
+      const empty = document.createElement('p');
+      empty.className = 'saved-empty';
+      empty.textContent = 'No saved pastes yet. Sign in and save to keep a list here.';
+      savedList.replaceChildren(empty);
       return;
     }
-    savedList.innerHTML = '<ul class="saved-list">' + items.map(function (p) {
-      const label = (p.preview || p.id).replace(/</g, '&lt;');
-      return '<li><a href="/' + encodeURIComponent(p.id) + '">' + label + '</a></li>';
-    }).join('') + '</ul>';
+    const ul = document.createElement('ul');
+    ul.className = 'saved-list';
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i];
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = '/' + encodeURIComponent(p.id);
+      a.textContent = p.preview || p.id;
+      li.appendChild(a);
+      ul.appendChild(li);
+    }
+    savedList.replaceChildren(ul);
   }
 
   async function requestCode() {
@@ -824,8 +847,11 @@ const HTML = `<!DOCTYPE html>
           }
           throw new Error(data.error || 'Failed');
         }
-        const url = data.url;
-        result.innerHTML = '<a href="'+url+'">'+url+'</a>';
+        const url = String(data.url || '');
+        const a = document.createElement('a');
+        a.href = url;
+        a.textContent = url;
+        result.replaceChildren(a);
         history.replaceState(null, '', '/'+data.id);
         if (typeof window.__reloadPastes === 'function') window.__reloadPastes();
       } catch (err) {
@@ -842,7 +868,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
-    const response = await handleRequest(request, env, path);
+    const response = withSecurityHeaders(await handleRequest(request, env, path));
     logTraffic(env, request, path, response.status);
     return response;
   },
@@ -1115,7 +1141,7 @@ async function handleAuthVerify(request: Request, env: Env): Promise<Response> {
   await env.DB.prepare(`DELETE FROM otp_codes WHERE email = ?`).bind(email).run();
   await ensureUser(env, email);
 
-  const token = await createJwt({ email, exp: Math.floor(Date.now() / 1000) + AUTH_TTL_SEC }, authSecret);
+  const token = await createJwt({ email, exp: Math.floor(Date.now() / 1000) + AUTH_TTL_SEC, aud: AUTH_AUD }, authSecret);
   const headers = new Headers({ 'Content-Type': 'application/json' });
   const secure = env.ENVIRONMENT === 'production' ? '; Secure' : '';
   headers.set('Set-Cookie', `${AUTH_COOKIE}=${token}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=${AUTH_TTL_SEC}`);
@@ -1225,7 +1251,7 @@ async function hmacSign(value: string, secret: string): Promise<string> {
   return bytesToBase64Url(new Uint8Array(sig));
 }
 
-async function createJwt(payload: { email: string; exp: number }, secret: string): Promise<string> {
+async function createJwt(payload: { email: string; exp: number; aud: string }, secret: string): Promise<string> {
   const encoded = textToBase64Url(JSON.stringify(payload));
   const signature = await hmacSign(encoded, secret);
   return `${encoded}.${signature}`;
@@ -1237,12 +1263,27 @@ async function verifyJwt(token: string, secret: string): Promise<{ email: string
   const expected = await hmacSign(encoded, secret);
   if (!timingSafeEqual(signature, expected)) return null;
   try {
-    const payload = JSON.parse(base64UrlToText(encoded)) as { email?: string; exp?: number };
-    if (!payload.email || !payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null;
+    const payload = JSON.parse(base64UrlToText(encoded)) as { email?: string; exp?: number; aud?: string };
+    if (!payload.email || !payload.exp || payload.aud !== AUTH_AUD || payload.exp < Math.floor(Date.now() / 1000)) return null;
     return { email: payload.email };
   } catch {
     return null;
   }
+}
+
+function withSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set('Content-Security-Policy', SECURITY_CSP);
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 function logTraffic(env: Env, request: Request, pathname: string, status: number): void {
