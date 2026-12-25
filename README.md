@@ -1,7 +1,7 @@
 # Clipboard
 
 Paste text, get a shareable URL. Anonymous notes on Cloudflare Workers + KV.
-Part of the [congtam.net](https://congtam.net) portfolio. Live at [zanile.com](https://zanile.com).
+Part of the [tamta.au](https://tamta.au) portfolio. Live at [zanile.com](https://zanile.com).
 
 ## Setup
 

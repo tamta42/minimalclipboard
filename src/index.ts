@@ -419,9 +419,9 @@ function abuseMailto(pasteUrl?: string): string {
 function renderFooter(pasteUrl?: string): string {
   return `
 <footer>
-  <a href="https://congtam.net">
+  <a href="https://tamta.au">
     <img src="https://congtam.net/assets/mark-tile.svg" alt="" width="16" height="16" />
-    congtam.net
+    tamta.au
   </a>
   <span class="footer-sep" aria-hidden="true">·</span>
   <a href="${escapeHtml(abuseMailto(pasteUrl))}">Report abuse</a>
@@ -1543,7 +1543,7 @@ function renderAboutPage(): string {
           <main>
           <h1>About</h1>
           <p>zanile.com is a minimal paste-and-share tool. Paste text, get a URL, send the link.</p>
-          <p>It is part of the <a href="https://congtam.net">congtam.net</a> portfolio. Optional email sign-in keeps a list of your pastes. No tracking pixels or ads.</p>
+          <p>It is part of the <a href="https://tamta.au">tamta.au</a> portfolio. Optional email sign-in keeps a list of your pastes. No tracking pixels or ads.</p>
           <p>Notes live in Cloudflare KV and expire after 7 days by default (1 hour or 1 day optional). See <a href="/privacy">Privacy</a> for retention detail.</p>
           <p><a class="button primary" href="/">Create a note</a></p>
           </main>

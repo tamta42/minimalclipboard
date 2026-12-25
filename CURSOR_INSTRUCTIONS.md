@@ -30,11 +30,11 @@ First verify the tokens URL returns 200; if unreachable, vendor a local copy bui
 
 Tokens: `--tt-blue #1F3A5F` primary/links · `--tt-slate #3D5A7E` secondary on blue · `--tt-clay #C2703D` accent, **exactly one clay element per screen** · `--tt-sand #E8D9BC` highlight on blue · `--tt-paper #FBFAF7` background · `--tt-ink #17150F` text · `--tt-line #DDD8CF` hairline borders · `--tt-muted #6B675F` secondary text · `--tt-radius 10px`.
 
-Space Grotesk for headings/UI/body; IBM Plex Mono for data, codes, timestamps, labels (labels uppercase, 0.1em tracking). No gradients, no shadows, no colours outside the tokens. Footer: small mark + "congtam.net" linking to https://congtam.net.
+Space Grotesk for headings/UI/body; IBM Plex Mono for data, codes, timestamps, labels (labels uppercase, 0.1em tracking). No gradients, no shadows, no colours outside the tokens. Footer: small mark + "tamta.au" linking to https://tamta.au.
 
 **Copy voice.** Conclusion first. Short sentences, plain and dry, Australian spelling, no exclamation marks.
 
-**Pages.** `/about`: 3–5 sentences — what the app does, part of the congtam.net portfolio, no tracking, link home. `/privacy`: no third-party trackers or ads; runs entirely on Cloudflare; pastes stored in KV for 30 days by default then auto-deleted; no IP retention beyond Cloudflare's own.
+**Pages.** `/about`: 3–5 sentences — what the app does, part of the tamta.au portfolio, no tracking, link home. `/privacy`: no third-party trackers or ads; runs entirely on Cloudflare; pastes stored in KV for 30 days by default then auto-deleted; no IP retention beyond Cloudflare's own.
 
 **Analytics Engine** (wrangler.toml):
 ```toml
