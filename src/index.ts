@@ -630,6 +630,7 @@ const AUTH_CLIENT_JS = `
     }
   }
   window.__promptSignIn = promptSignIn;
+  window.__reloadPastes = refreshMe;
 
   function clearOtpCooldown() {
     if (otpCooldownTimer) {
@@ -929,8 +930,8 @@ async function handleRequest(request: Request, env: Env, path: string): Promise<
     try {
       const contentLength = Number(request.headers.get('Content-Length') || '0');
       const maxBytes = Number(env.MAX_BYTES) || 100000;
-      // Soft pre-check (JSON overhead); hard check after encode.
-      if (contentLength > maxBytes + 4096) {
+      // Soft pre-check: JSON can write one byte as six (\u0000). Hard check after encode.
+      if (contentLength > maxBytes * 6 + 4096) {
         return json({ error: `Paste too large. Maximum size is ${maxBytes} bytes (100 KB).` }, 413);
       }
 
@@ -1021,8 +1022,7 @@ async function handleRequest(request: Request, env: Env, path: string): Promise<
       id === 'about' ||
       id === 'privacy' ||
       id === 'auth' ||
-      id === 'robots.txt' ||
-      id.startsWith('api')
+      id === 'robots.txt'
     ) {
       return html(renderNotFoundPage(), 404);
     }
@@ -1043,9 +1043,9 @@ async function handleListPastes(request: Request, env: Env): Promise<Response> {
   const row = await env.DB.prepare(`SELECT id FROM users WHERE email = ?`).bind(user.email).first<{ id: number }>();
   if (!row) return json({ pastes: [] });
   const { results } = await env.DB.prepare(
-    `SELECT id, preview, created_at FROM pastes WHERE user_id = ? ORDER BY created_at DESC LIMIT 50`,
+    `SELECT id, preview, created_at FROM pastes WHERE user_id = ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 50`,
   )
-    .bind(row.id)
+    .bind(row.id, new Date().toISOString())
     .all();
   return json({ pastes: results || [] });
 }

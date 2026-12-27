@@ -7,7 +7,8 @@
     "dev": "wrangler dev",
     "deploy": "echo 'Push to main instead: Cloudflare checks and releases from GitHub.' && exit 1",
     "types": "echo Types installed via @cloudflare/workers-types",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/worker.test.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260715.1",

@@ -1,0 +1,68 @@
+// Run with Node 22.18+. Everything is in memory; nothing reaches the network.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import worker from '../src/index.ts';
+
+function fixture() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
+  const notes = new Map();
+  const mail = [];
+  const env = {
+    AUTH_COOKIE_SECRET: 'local-only',
+    EMAIL: { send: async (m) => mail.push(m) },
+    NOTES: {
+      get: async (id) => notes.get(id) ?? null,
+      put: async (id, text) => void notes.set(id, text),
+      delete: async (id) => void notes.delete(id),
+    },
+    DB: {
+      prepare: (sql) => ({
+        bind: (...args) => ({
+          first: async () => db.prepare(sql).get(...args) ?? null,
+          all: async () => ({ results: db.prepare(sql).all(...args) }),
+          run: async () => ({ meta: db.prepare(sql).run(...args) }),
+        }),
+      }),
+    },
+  };
+  const send = (path, body, cookie = '') => {
+    const text = body && JSON.stringify(body);
+    const headers = { Cookie: cookie, ...(text && { 'Content-Length': String(Buffer.byteLength(text)) }) };
+    return worker.fetch(new Request('https://local.invalid' + path, { method: text ? 'POST' : 'GET', headers, body: text }), env);
+  };
+  const signIn = async (email = 'me@example.com') => {
+    assert.equal((await send('/auth/request', { email })).status, 200);
+    const code = JSON.stringify(mail.pop()).match(/\b\d{6}\b/)[0];
+    const res = await send('/auth/verify', { email, code });
+    assert.equal(res.status, 200);
+    return res.headers.get('Set-Cookie').split(';')[0];
+  };
+  return { db, env, notes, send, signIn };
+}
+
+test('an expired paste leaves the saved list at once', async () => {
+  const f = fixture();
+  const cookie = await f.signIn();
+  const { id } = await (await f.send('/api/create', { text: 'short-lived', ttl: '1h' }, cookie)).json();
+  const list = async () => (await (await f.send('/api/pastes', null, cookie)).json()).pastes.map((p) => p.id);
+  assert.deepEqual(await list(), [id]);
+  f.db.prepare('UPDATE pastes SET expires_at = ?').run(new Date(Date.now() - 1000).toISOString());
+  assert.deepEqual(await list(), []);
+});
+
+test('the size limit counts the text, not its JSON form', async () => {
+  const f = fixture();
+  assert.equal((await f.send('/api/create', { text: '"\n'.repeat(50000) })).status, 201);
+  assert.equal((await f.send('/api/create', { text: 'a'.repeat(100001) })).status, 413);
+});
+
+test('a paste whose ID starts with "api" opens', async () => {
+  const f = fixture();
+  const id = 'api' + 'x'.repeat(19);
+  f.notes.set(id, 'hello');
+  assert.equal((await f.send('/' + id)).status, 200);
+  assert.equal((await f.send('/api/nothing')).status, 404);
+});
