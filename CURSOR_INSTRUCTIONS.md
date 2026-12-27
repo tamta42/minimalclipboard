@@ -18,7 +18,7 @@ Verdict: **REFACTOR (light).** 261 lines of clean TypeScript on KV. Nothing stru
 
 ## House conventions
 
-**Stack.** Single-file Cloudflare Worker (`src/index.ts`), zero runtime dependencies. devDependencies only. Deploy with `npx wrangler deploy` once smoke tests pass; verify the live site straight after and use `npx wrangler rollback` if production misbehaves.
+**Stack.** Single-file Cloudflare Worker (`src/index.ts`), zero runtime dependencies. devDependencies only. Release by pushing to `main` once smoke tests pass (Cloudflare deploys from GitHub; never deploy by hand); verify the live site straight after and use `npx wrangler rollback` if production misbehaves.
 
 **Brand.** In every HTML page:
 ```html

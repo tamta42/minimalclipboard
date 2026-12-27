@@ -16,11 +16,13 @@ Requires Node 18+ and a Cloudflare account (`npx wrangler login`).
 ## Deploy
 
 ```bash
-npx wrangler d1 execute zanile-auth --remote --file=schema.abuse.sql
-npx wrangler deploy
+npx wrangler d1 execute zanile-auth --remote --file=schema.abuse.sql   # only when a table changes, before the push
+git push origin main
 ```
 
-`wrangler.toml` has the production KV, D1, rate limit, cron, Analytics Engine, and `EMAIL` (`[[send_email]]`) bindings. After deploy, verify create/read on the live URL. Use `npx wrangler rollback` if production misbehaves.
+A push to `main` is the release: Cloudflare fills in `wrangler.toml` from `wrangler.example.toml`, runs `npm run check`, then deploys. If a check fails, nothing is released. Never deploy by hand. Change settings in `wrangler.example.toml`, not only in a local copy. To go back, revert the commit and push. To run your own copy, make a `wrangler.toml` from the example and use `npx wrangler deploy`.
+
+`wrangler.toml` has the production KV, D1, rate limit, cron, Analytics Engine, and `EMAIL` (`[[send_email]]`) bindings. After deploy, verify create/read on the live URL.
 
 Secrets: shared `AUTH_COOKIE_SECRET` via account Secrets Store (`[[secrets_store_secrets]]`; `await env.AUTH_COOKIE_SECRET.get()`). OTP from `auth@zanile.com` via Cloudflare Email Sending — onboard `zanile.com` under **Compute → Email Service → Email Sending**. Confirm in Workers Observability (`POST /auth/request`) and Email Service logs.
 
