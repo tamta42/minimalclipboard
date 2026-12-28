@@ -696,9 +696,12 @@ const AUTH_CLIENT_JS = `
     tick();
   }
 
+  let accountVersion = 0;
   async function refreshMe() {
+    const version = ++accountVersion;
     const res = await fetch('/api/me');
     const data = await res.json();
+    if (version !== accountVersion) return;
     const ok = !!data.signedIn;
     signedOut.style.display = ok ? 'none' : 'block';
     signedIn.style.display = ok ? 'block' : 'none';
@@ -707,13 +710,16 @@ const AUTH_CLIENT_JS = `
       await loadSaved();
     } else if (savedPanel) {
       savedPanel.classList.remove('visible');
+      savedList?.replaceChildren();
     }
   }
 
   async function loadSaved() {
     if (!savedPanel || !savedList) return;
+    const version = accountVersion;
     const res = await fetch('/api/pastes');
     const data = await res.json();
+    if (version !== accountVersion) return;
     const items = data.pastes || [];
     savedPanel.classList.add('visible');
     if (!items.length) {

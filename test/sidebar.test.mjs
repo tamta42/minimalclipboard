@@ -3,6 +3,29 @@ import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import worker from '../src/index.ts';
 
+test('a delayed saved list stays hidden after sign-out', async () => {
+  const html = await (await worker.fetch(new Request('https://local.invalid/'), {})).text();
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes('/api/pastes'))[1];
+  const element = () => ({ style: {}, addEventListener() {}, appendChild() {}, replaceChildren() {} });
+  const nodes = Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m => [m[1], element()]));
+  let visible = false, signedIn = true;
+  nodes.savedPanel.classList = { add() { visible = true; }, remove() { visible = false; } };
+  const document = { getElementById: id => nodes[id], createElement: element };
+  const started = Promise.withResolvers(), delayed = Promise.withResolvers();
+  const fetch = async path => {
+    if (path === '/api/pastes') { started.resolve(); return delayed.promise; }
+    if (path === '/auth/logout') signedIn = false;
+    return Response.json({ signedIn, email: signedIn ? 'me@example.com' : null });
+  };
+  runInNewContext(script, { document, window: {}, fetch });
+  await started.promise;
+  await nodes.logout.onclick();
+  assert.equal(nodes.authSignedOut.style.display, 'block');
+  delayed.resolve(Response.json({ pastes: [{ id: 'private-note', preview: 'Personal notes' }] }));
+  await new Promise(setImmediate);
+  assert.equal(visible, false, 'signed-out visitors must not see saved links');
+});
+
 test('at 390px only the visible side of the Account overlay is interactive', async () => {
   const html = await (await worker.fetch(new Request('https://local.invalid/'), {})).text();
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes('sidebarResizer'))[1];
