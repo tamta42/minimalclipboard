@@ -809,7 +809,7 @@ const HTML = `<!DOCTYPE html>
               <button id="save" class="primary" type="submit">Save</button>
               <button id="clear" class="secondary" type="button">Clear</button>
             </div>
-            <div class="note">Plain text only. Max 100 KB. Expires after 7 days by default (shorter optional). No forever. Sign in for higher create limits.</div>
+            <div class="note">Save gives you a link. Anyone with the link can read it. Plain text, up to 100 KB.</div>
             <div id="result" class="link"></div>
             <div id="error" class="err"></div>
           </form>
@@ -976,11 +976,13 @@ async function handleRequest(request: Request, env: Env, path: string): Promise<
         return json({ error: `Paste too large. Maximum size is ${maxBytes} bytes (100 KB).` }, 413);
       }
 
-      const ttlSeconds = resolveTtlSeconds(body?.ttl, env);
+      const ttlSeconds = Math.max(60, Math.floor(resolveTtlSeconds(body?.ttl, env)));
       const id = await generateUniqueId(env.NOTES);
-      const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
+      // Use the same whole-second deadline for KV, the saved list and the share link.
+      const expiration = Math.floor(Date.now() / 1000) + ttlSeconds;
+      const expiresAt = new Date(expiration * 1000).toISOString();
 
-      await env.NOTES.put(id, text, { expirationTtl: Math.max(ttlSeconds, 60) });
+      await env.NOTES.put(id, text, { expiration });
 
       if (user) {
         const userId = await ensureUser(env, user.email);

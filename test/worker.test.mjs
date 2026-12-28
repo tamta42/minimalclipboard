@@ -53,6 +53,26 @@ test('an expired paste leaves the saved list at once', async () => {
   assert.deepEqual(await list(), []);
 });
 
+test('shared links stop working at expiresAt even when the write is delayed', async (t) => {
+  const f = fixture();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) + 900 });
+  let deadline = Infinity;
+  // KV starts a relative TTL when it receives the write, in whole seconds.
+  f.env.NOTES.put = async (id, text, { expiration, expirationTtl }) => {
+    t.mock.timers.tick(200);
+    deadline = expiration ?? Math.floor(Date.now() / 1000) + expirationTtl;
+    f.notes.set(id, text);
+  };
+  f.env.NOTES.get = async (id) => Date.now() >= deadline * 1000 ? null : f.notes.get(id) ?? null;
+
+  const { id, expiresAt } = await (await f.send('/api/create', { text: 'short-lived', ttl: '1h' })).json();
+  const statuses = async () => [(await f.send('/' + id)).status, (await f.send('/raw/' + id)).status];
+  t.mock.timers.setTime(Date.parse(expiresAt) - 1);
+  assert.deepEqual(await statuses(), [200, 200]);
+  t.mock.timers.tick(1);
+  assert.deepEqual(await statuses(), [404, 404]);
+});
+
 test('the size limit counts the text, not its JSON form', async () => {
   const f = fixture();
   assert.equal((await f.send('/api/create', { text: '"\n'.repeat(50000) })).status, 201);
