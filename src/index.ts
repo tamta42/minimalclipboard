@@ -144,6 +144,19 @@ const THEME_TOGGLE = `<button type="button" class="theme-toggle" data-theme-togg
 
 const BRAND_HEAD = `
   ${THEME_BOOT}
+  <style>
+    :root {
+      --tt-blue: #1F3A5F;
+      --tt-clay: #C2703D;
+      --tt-ink: #17150F;
+      --tt-paper: #FBFAF7;
+      --tt-line: #DDD8CF;
+      --tt-muted: #6B675F;
+      --tt-font-display: 'Space Grotesk', Helvetica, sans-serif;
+      --tt-font-mono: 'IBM Plex Mono', monospace;
+      --tt-radius: 10px;
+    }
+  </style>
   <link rel="stylesheet" href="https://congtam.net/assets/tamta-tokens.css">
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="icon" href="https://congtam.net/assets/mark-tile.svg">

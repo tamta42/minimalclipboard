@@ -86,3 +86,19 @@ test('a paste whose ID starts with "api" opens', async () => {
   assert.equal((await f.send('/' + id)).status, 200);
   assert.equal((await f.send('/api/nothing')).status, 404);
 });
+
+test('every page defines its --tt- variables before the external stylesheet', async () => {
+  const f = fixture();
+  const id = 'note' + 'x'.repeat(18);
+  f.notes.set(id, 'hello');
+  for (const path of ['/', '/about', '/privacy', '/' + id, '/missing']) {
+    const html = await (await f.send(path)).text();
+    const ext = html.indexOf('https://congtam.net/assets/tamta-tokens.css');
+    assert.ok(ext > 0, `${path} links tamta-tokens.css`);
+    const root = [...html.slice(0, ext).matchAll(/:root\s*\{([^}]*)\}/g)].map((m) => m[1]).join('');
+    const defined = new Set([...root.matchAll(/(--tt-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+    const used = new Set([...html.matchAll(/var\(\s*(--tt-[a-z0-9-]+)\s*\)/g)].map((m) => m[1]));
+    assert.ok(used.size > 0, `${path} uses --tt- variables`);
+    assert.deepEqual([...used].filter((v) => !defined.has(v)), [], `${path} missing tokens`);
+  }
+});
