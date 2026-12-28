@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { runInNewContext } from 'node:vm';
 import worker from '../src/index.ts';
 
 function fixture() {
@@ -101,4 +102,49 @@ test('every page defines its --tt- variables before the external stylesheet', as
     assert.ok(used.size > 0, `${path} uses --tt- variables`);
     assert.deepEqual([...used].filter((v) => !defined.has(v)), [], `${path} missing tokens`);
   }
+});
+
+test('a late save cannot replace the share link for a newer note', async () => {
+  const f = fixture();
+  const html = await (await f.send('/')).text();
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes('form.onsubmit'))[1];
+  const nodes = {
+    form: { querySelector: () => null }, text: {}, clear: {}, error: {},
+    result: { replaceChildren(a) { this.link = a.href; } },
+  };
+  const document = { getElementById: id => nodes[id], createElement: () => ({}) };
+  let address = '/';
+  const history = { replaceState: (_, title, path) => { address = path; } };
+  const delay = Promise.withResolvers();
+  const fetch = async (path, { body }) => {
+    const payload = JSON.parse(body);
+    const response = await f.send(path, payload);
+    if (payload.text === 'first draft') await delay.promise;
+    return response;
+  };
+  runInNewContext(script, { document, history, window: {}, fetch });
+  const save = text => {
+    nodes.text.value = text;
+    return nodes.form.onsubmit({ preventDefault() {} });
+  };
+  const first = save('first draft');
+  nodes.clear.onclick();
+  await save('team update');
+  delay.resolve();
+  await first;
+
+  const path = new URL(nodes.result.link).pathname;
+  assert.equal(await (await f.send('/raw' + path)).text(), 'team update', 'the displayed link must open the latest save');
+  assert.equal(address, path);
+  nodes.clear.onclick();
+  assert.equal(address, '/');
+});
+test('visits to a paste count traffic without recording its link', async () => {
+  const f = fixture();
+  const id = 'note' + 'x'.repeat(18);
+  const paths = [];
+  f.notes.set(id, 'hello');
+  f.env.TRAFFIC = { writeDataPoint: (point) => paths.push(point.blobs[0]) };
+  for (const path of ['/' + id, '/raw/' + id, '/about']) await f.send(path);
+  assert.deepEqual(paths, ['/:id', '/raw/:id', '/about']);
 });

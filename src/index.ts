@@ -451,7 +451,7 @@ const BRAND = `
 
 const HEADER_ACTIONS = `
 <div class="top-bar-actions">
-  <button type="button" class="rail-btn header-account-btn" id="headerAccountBtn" aria-label="Open account sidebar" title="Account">
+  <button type="button" class="rail-btn header-account-btn" id="headerAccountBtn" aria-controls="accountSidebar" aria-label="Open account sidebar" title="Account">
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
       <circle cx="8" cy="5.5" r="2.5"/>
       <path d="M3 13.5c0-2.5 2.2-4 5-4s5 1.5 5 4"/>
@@ -538,6 +538,17 @@ const SIDEBAR_JS = `
   }
 
   function setCollapsed(collapsed) {
+    var modal = isMobile() && !collapsed;
+    sidebar.inert = isMobile() && collapsed;
+    document.querySelectorAll('.top-bar, .main-area').forEach(function (el) { el.inert = modal; });
+    if (headerBtn) headerBtn.setAttribute('aria-expanded', String(!collapsed));
+    if (modal) {
+      sidebar.setAttribute('role', 'dialog');
+      sidebar.setAttribute('aria-modal', 'true');
+    } else {
+      sidebar.removeAttribute('role');
+      sidebar.removeAttribute('aria-modal');
+    }
     sidebar.classList.toggle('is-collapsed', collapsed && !isMobile());
     try { localStorage.setItem(KEY_C, collapsed ? '1' : '0'); } catch (e) {}
     if (isMobile()) {
@@ -549,8 +560,14 @@ const SIDEBAR_JS = `
     }
   }
 
-  function expand() { setCollapsed(false); }
-  function collapse() { setCollapsed(true); }
+  function expand() {
+    setCollapsed(false);
+    if (isMobile() && collapseBtn) collapseBtn.focus();
+  }
+  function collapse() {
+    setCollapsed(true);
+    if (isMobile() && headerBtn) headerBtn.focus();
+  }
 
   function init() {
     setWidth(savedWidth());
@@ -565,6 +582,9 @@ const SIDEBAR_JS = `
   if (collapseBtn) collapseBtn.addEventListener('click', collapse);
   if (headerBtn) headerBtn.addEventListener('click', expand);
   if (overlay) overlay.addEventListener('click', collapse);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && sidebar.classList.contains('is-open')) collapse();
+  });
 
   var resizer = document.getElementById('sidebarResizer');
   if (resizer) {
@@ -823,8 +843,8 @@ const HTML = `<!DOCTYPE html>
               <button id="clear" class="secondary" type="button">Clear</button>
             </div>
             <div class="note">Save gives you a link. Anyone with the link can read it. Plain text, up to 100 KB.</div>
-            <div id="result" class="link"></div>
-            <div id="error" class="err"></div>
+            <div id="result" class="link" role="status"></div>
+            <div id="error" class="err" role="alert"></div>
           </form>
           </main>
           ${renderFooter()}
@@ -839,22 +859,29 @@ const HTML = `<!DOCTYPE html>
     const result = document.getElementById('result');
     const error = document.getElementById('error');
     const clearBtn = document.getElementById('clear');
-    clearBtn.onclick = () => {
-      text.value = '';
+    let saveVersion = 0;
+    function resetResult() {
+      saveVersion++;
       result.textContent = '';
       error.textContent = '';
+      history.replaceState(null, '', '/');
+    }
+    clearBtn.onclick = () => {
+      text.value = '';
+      resetResult();
       const def = form.querySelector('input[name="ttl"][value="7d"]');
       if (def) def.checked = true;
     };
     form.onsubmit = async (e) => {
       e.preventDefault();
-      result.textContent = '';
-      error.textContent = '';
+      resetResult();
+      const version = saveVersion;
       const ttlEl = form.querySelector('input[name="ttl"]:checked');
       const payload = { text: text.value, ttl: ttlEl ? ttlEl.value : '7d' };
       try {
         const res = await fetch('/api/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         const data = await res.json();
+        if (version !== saveVersion) return;
         if (!res.ok) {
           if (data.code === 'login_required' && typeof window.__promptSignIn === 'function') {
             window.__promptSignIn(data.error);
@@ -869,6 +896,7 @@ const HTML = `<!DOCTYPE html>
         history.replaceState(null, '', '/'+data.id);
         if (typeof window.__reloadPastes === 'function') window.__reloadPastes();
       } catch (err) {
+        if (version !== saveVersion) return;
         error.textContent = String(err.message || err);
       }
     };
@@ -1304,8 +1332,10 @@ function withSecurityHeaders(response: Response): Response {
 function logTraffic(env: Env, request: Request, pathname: string, status: number): void {
   if (!env.TRAFFIC) return;
   const country = (request.cf?.country as string | undefined) || 'XX';
+  // Whoever holds a paste's ID can read it, so count the visit without the ID.
+  const page = pathname.replace(/^\/(raw\/)?[A-Za-z0-9_-]{8,64}$/, '/$1:id');
   env.TRAFFIC.writeDataPoint({
-    blobs: [pathname, country, request.method],
+    blobs: [page, country, request.method],
     doubles: [status],
     indexes: ['clipboard'],
   });
